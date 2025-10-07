@@ -83,7 +83,27 @@ export const getKeywords = async (req: Request, res: Response, next: NextFunctio
 
 export const getKeywordById = async (req: Request, res: Response, next: NextFunction) => {
     try {
-        // TODO: Implement logic to get a single keyword.
+        const db = getDb();
+
+        const id = req.params.id;
+
+        if(!id){
+            return res.status(400).json({ message: 'Id shouldnt be empty'});
+        }
+        
+        const docRef = db.collection('keywords').doc(id);
+        const docSnap = await docRef.get();
+
+        if(!docSnap){
+            return res.status(404).json({ message: 'Keyword not found'});
+        }
+
+        const keyword = { id: docSnap.id, ...docSnap.data()};
+
+        res.status(201).json({
+            message: 'Keyword retrieved succesfully',
+            keyword });
+
         res.status(501).json({ message: 'Not Implemented' });
     } catch (error) {
         next(error);
