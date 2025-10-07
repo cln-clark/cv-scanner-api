@@ -87,13 +87,15 @@ export const getKeywordById = async (req: Request, res: Response, next: NextFunc
 
         const id = req.params.id;
 
+        // Validate Input
         if(!id){
-            return res.status(400).json({ message: 'Id shouldnt be empty'});
+            return res.status(400).json({ message: 'Invalid Request: Id must not be empty'});
         }
         
         const docRef = db.collection('keywords').doc(id);
         const docSnap = await docRef.get();
 
+        // Check if document/keyword exist
         if(!docSnap){
             return res.status(404).json({ message: 'Keyword not found'});
         }
@@ -104,7 +106,6 @@ export const getKeywordById = async (req: Request, res: Response, next: NextFunc
             message: 'Keyword retrieved succesfully',
             keyword });
 
-        res.status(501).json({ message: 'Not Implemented' });
     } catch (error) {
         next(error);
     }
@@ -112,8 +113,29 @@ export const getKeywordById = async (req: Request, res: Response, next: NextFunc
 
 export const updateKeyword = async (req: Request, res: Response, next: NextFunction) => {
     try {
-        // TODO: Implement logic to update a keyword's name.
-        res.status(501).json({ message: 'Not Implemented' });
+        const db = getDb();
+
+        const { id, newname } = req.body;
+
+        if(!id || !newname){
+            return res.status(400).json({ message: 'Invalid Request: Id and new name must not be empty'});
+        }
+
+        const docRef = db.collection('keywords').doc(id);
+
+        // Check if document/keyword exists
+        const docSnap = docRef.get();
+        if(!docSnap){
+            return res.status(400).json({ message: 'Keyword not found'});
+        }
+
+         // Update the name and updatedAt fields
+        await docRef.update({
+            name: newname.trim(),
+            updatedAt: new Date().toISOString(),    
+        });
+
+        res.status(201).json({ message: 'Keyword Updated', updateKeyword: { id, name: newname.trim() } });
     } catch (error) {
         next(error);
     }
