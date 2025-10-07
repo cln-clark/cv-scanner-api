@@ -36,6 +36,45 @@ export const createKeyword = async (req: Request, res: Response, next: NextFunct
 
 export const getKeywords = async (req: Request, res: Response, next: NextFunction) => {
     try {
+        const db = getDb();
+
+         const { 
+            isActive, 
+            sortBy = 'createdAt', 
+            sortOrder = 'asc', 
+            page = '1', 
+            limit = '10' } = req.query;
+
+        let query: FirebaseFirestore.Query<FirebaseFirestore.DocumentData> = db.collection('keywords');
+
+        // Filter by isActive
+        if(isActive !== undefined){
+            query = query.where('isActive', '==', isActive === 'true');
+        }
+
+        // Sorting
+        query = query.orderBy(sortBy as string, (sortOrder as String).toLowerCase() === 'asc' ? 'asc' : 'desc');
+
+        // Pagination
+        const pageNumber = parseInt(page as string, 10);
+        const pageSize = parseInt(limit as string, 10);
+        const offset = (pageNumber - 1) * pageSize;
+        query = query.offset(offset).limit(pageSize);
+
+        // Execute query
+        const snapshot = await query.get();
+        const keywords: any[] = [];
+        snapshot.forEach(doc =>{
+            keywords.push({
+                id:doc.id, ...doc.data()});
+        });
+
+        res.status(201).json({
+            message: 'Keywords retrieved succesfully',
+            page: pageNumber,
+            limit: pageSize,
+            data: keywords,
+        });
 
     } catch (error) {
         next(error);
