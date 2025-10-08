@@ -7,7 +7,7 @@ export const createKeyword = async (req: Request, res: Response, next: NextFunct
     try {
         const db = getDb();
 
-        const { name } = req.body;
+        const { name, isActive } = req.body;
 
         // Validate Input
         if (!name || typeof name !== 'string'){
@@ -17,14 +17,15 @@ export const createKeyword = async (req: Request, res: Response, next: NextFunct
         // Add to Firestore
         const newKeyword = {
             name: name.trim(),
-            createdAt: new Date().toISOString(),    
+            createdAt: new Date().toISOString(),
+            isActive: isActive  
         };
         
         const docRef = await db.collection('keywords').add(newKeyword);
 
         // Return created keyword
         res.status(201).json({
-            message: 'Keyword ${newKeyword.name} created succesfully',
+            message: `Keyword ${newKeyword.name} created succesfully`,
             id: docRef.id,
             data: newKeyword
         })
@@ -96,7 +97,7 @@ export const getKeywordById = async (req: Request, res: Response, next: NextFunc
         const docSnap = await docRef.get();
 
         // Check if document/keyword exist
-        if(!docSnap){
+        if(!docSnap.exists){
             return res.status(404).json({ message: 'Keyword not found'});
         }
 
@@ -115,8 +116,10 @@ export const updateKeyword = async (req: Request, res: Response, next: NextFunct
     try {
         const db = getDb();
 
-        const { id, newname } = req.body;
+        const id = req.params.id;
+        const { newname } = req.body;
 
+         // Validate Input
         if(!id || !newname){
             return res.status(400).json({ message: 'Invalid Request: Id and new name must not be empty'});
         }
@@ -124,9 +127,9 @@ export const updateKeyword = async (req: Request, res: Response, next: NextFunct
         const docRef = db.collection('keywords').doc(id);
 
         // Check if document/keyword exists
-        const docSnap = docRef.get();
-        if(!docSnap){
-            return res.status(400).json({ message: 'Keyword not found'});
+        const docSnap = await docRef.get();
+        if(!docSnap.exists){
+            return res.status(404).json({ message: 'Keyword not found'});
         }
 
          // Update the name and updatedAt fields
@@ -143,8 +146,33 @@ export const updateKeyword = async (req: Request, res: Response, next: NextFunct
 
 export const updateKeywordStatus = async (req: Request, res: Response, next: NextFunction) => {
     try {
-        // TODO: Implement logic to update a keyword's isActive status.
-        res.status(501).json({ message: 'Not Implemented' });
+        const db= getDb();
+
+        const id = req.params.id;
+        const { isActive } = req.body;
+
+        // Validate input
+        if(!id || typeof isActive !== 'boolean'){
+            return res.status(400).json({ message: 'Invalid Request: Id must be present and isActive must be a boolean' });
+        }
+
+        const docRef = db.collection('keywords').doc(id);
+
+        // Check if document/keyword exists
+        const docSnap = await docRef.get();
+        if(!docSnap.exists){
+            return res.status(404).json({ message: 'Keyword not found' })
+        }
+
+        const keyword = { id: docSnap.id, ...docSnap.data()};
+
+        // Update status of the keyword
+        await docRef.update({
+            isActive: isActive
+        });
+
+        res.status(201).json({ message: `Status of the ${keyword} updated`, isActive})
+
     } catch (error) {
         next(error);
     }
