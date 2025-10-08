@@ -88,7 +88,7 @@ export const getKeywordById = async (req: Request, res: Response, next: NextFunc
 
         const id = req.params.id;
 
-        // Validate Input
+        // Validate id
         if(!id){
             return res.status(400).json({ message: 'Invalid Request: Id must not be empty'});
         }
@@ -119,7 +119,7 @@ export const updateKeyword = async (req: Request, res: Response, next: NextFunct
         const id = req.params.id;
         const { newname } = req.body;
 
-         // Validate Input
+         // Validate id and name
         if(!id || !newname){
             return res.status(400).json({ message: 'Invalid Request: Id and new name must not be empty'});
         }
@@ -138,7 +138,10 @@ export const updateKeyword = async (req: Request, res: Response, next: NextFunct
             updatedAt: new Date().toISOString(),    
         });
 
-        res.status(201).json({ message: 'Keyword Updated', updateKeyword: { id, name: newname.trim() } });
+        res.status(201).json({ 
+            message: 'Keyword Updated', 
+            updateKeyword: { id, name: newname.trim() } });
+
     } catch (error) {
         next(error);
     }
@@ -151,7 +154,7 @@ export const updateKeywordStatus = async (req: Request, res: Response, next: Nex
         const id = req.params.id;
         const { isActive } = req.body;
 
-        // Validate input
+        // Validate id
         if(!id || typeof isActive !== 'boolean'){
             return res.status(400).json({ message: 'Invalid Request: Id must be present and isActive must be a boolean' });
         }
@@ -164,14 +167,14 @@ export const updateKeywordStatus = async (req: Request, res: Response, next: Nex
             return res.status(404).json({ message: 'Keyword not found' })
         }
 
-        const keyword = { id: docSnap.id, ...docSnap.data()};
-
         // Update status of the keyword
         await docRef.update({
             isActive: isActive
         });
 
-        res.status(201).json({ message: `Status of the ${keyword} updated`, isActive})
+        res.status(201).json({ 
+            message: `Status of the ${docSnap.data()?.name} updated`, 
+            isActive});
 
     } catch (error) {
         next(error);
@@ -180,8 +183,30 @@ export const updateKeywordStatus = async (req: Request, res: Response, next: Nex
 
 export const deleteKeyword = async (req: Request, res: Response, next: NextFunction) => {
     try {
-        // TODO: Implement logic to delete a keyword.
-        res.status(501).json({ message: 'Not Implemented' });
+        const db = getDb();
+        
+        const id = req.params.id;
+
+        // Validate id
+        if(!id){
+            return res.status(400).json({ message: 'Invalid Request: Id must be present' });
+        }
+
+        // Check if document/keyword exists
+        const docRef = db.collection('keywords').doc(id);
+        const docSnap = await docRef.get();
+        if(!docSnap.exists){
+            return res.status(404).json({ message: 'Keyword not found'});
+        }
+        
+        // Deleting keyword
+        await docRef.delete();
+        
+        res.status(200).json({
+            message: `Keyword ${docSnap.data()?.name} deleted succesfully`,
+            deletedKeyword: { id }
+        })
+
     } catch (error) {
         next(error);
     }
