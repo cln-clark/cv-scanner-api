@@ -1,5 +1,8 @@
 import app from './app';
-import { initializeFirebase } from './config/firebase';
+import dotenv from 'dotenv';
+dotenv.config({ path: '.env.example'});
+
+import { initializeFirebase } from './config';
 
 const PORT = process.env.PORT || 8080;
 
