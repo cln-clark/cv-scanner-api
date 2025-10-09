@@ -78,6 +78,10 @@ export const getKeywords = async (req: Request, res: Response, next: NextFunctio
         });
 
     } catch (error) {
+        console.error(error); // log for debugging
+        res.status(500).json({
+            message: 'Failed to fetch keywords'
+        });
         next(error);
     }
 };
