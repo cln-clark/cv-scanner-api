@@ -106,7 +106,6 @@ export const rescanCv = async (req: Request, res: Response, next: NextFunction) 
             extractedName: cvData?.extractedName,
             matchedKeywords,
             totalKeywordsMatched: matchedKeywords.length,
-            scannedAt: cvData?.scannedAt,
             updatedAt: new Date().toISOString()
         });
         

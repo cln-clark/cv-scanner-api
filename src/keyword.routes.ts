@@ -3,9 +3,6 @@ import * as keywordController from './controllers/KeywordController';
 
 const router = Router();
 
-// The applicant needs to connect these routes to the controller functions.
-// Example: router.post('/', keywordController.createKeyword);
-
 router.post('/', keywordController.createKeyword);
 router.get('/', keywordController.getKeywords);
 router.get('/:id', keywordController.getKeywordById);
