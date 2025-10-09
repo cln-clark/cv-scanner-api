@@ -12,64 +12,45 @@ export const scanCv = async (req: Request, res: Response, next: NextFunction) =>
             return res.status(400).json({ message: 'No CV file uploaded.' });
         }
 
-        // Extract text from the PDF buffer (req.file.buffer).
+        // Extract text from the PDF buffer (req.file.buffer)
         const data = await pdf(req.file.buffer);
         const cvText = data.text;
-        
-        // Find email and name from the text.
+
+        // Extract email
         const emailMatch = cvText.match(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-z]{2,}/);
-        const email = emailMatch ? emailMatch[0] : null
-        if(!email){
-            return res.status(400).json({ message: 'No Valid email found in CV.'});
+        const email = emailMatch ? emailMatch[0] : null;
+        if (!email) {
+            return res.status(400).json({ message: 'No valid email found in CV.' });
         }
 
-        const extractNameFromText = (cvText: string, email: string): string => {
-            const lines = cvText
-            .split('\n')
-            .map(line => line
-            .trim())
-            .filter(line => line.length > 0); 
-
-            const ignoredWords = ['experience', 'education', 'skills', 'projects', 'about me'];
-
-            for (let line of lines) {
-                // Skip lines containing email or common section headers
-                if (line.includes(email)) continue;
-                if (ignoredWords.some(word => line.toLowerCase().includes(word))) continue;
-
-                // line with 2–4 words, all starting with uppercase
-                const words = line.split(/\s+/); // Split line by any whitespace
-                const upperCaseWords = words.filter(w => /^[A-Z][a-zA-Z]+$/.test(w));
-
-                if (upperCaseWords.length >= 2 && upperCaseWords.length <= 4) {
-                    return upperCaseWords.join(' ');
-                }             
-            }
-            return lines[0] || '';
+        const lines = cvText.split('\n').map(line => line.trim()).filter(line => line.length > 0);
+        let extractedName = 'Unknown';
+        if (lines.length > 0) {
+            // Assume name is first 1–2 words on the first non-empty line
+            const firstLineWords = lines[0].split(' ');
+            extractedName = firstLineWords.slice(0, 3).join(' ');
         }
 
-        const extractedName = extractNameFromText(cvText, email);
-
-        // Fetch active keywords from Firestore.
+        // Fetch active keywords
         const snapShot = await db.collection('keywords').where('isActive', '==', true).get();
         const activeKeywords = Array.from(new Set(snapShot.docs.map(doc => doc.data().name)));
 
-        // Match keywords against the cvText.
-        const matchedKeywords = activeKeywords.filter(keyword => 
+        // Match keywords against the CV text
+        const matchedKeywords = activeKeywords.filter(keyword =>
             cvText.toLowerCase().includes(keyword.toLowerCase())
         );
 
-        // Save the results to Firestore, using the email as the document ID.
+        // Save results to Firestore
         await db.collection('scanned_cvs').doc(email).set({
             email,
             extractedName,
             matchedKeywords,
             fullText: cvText,
-            scannedAt: new Date().toISOString(),
-            updatedAt: new Date().toISOString()
+            scannedAt: new Date(),
+            updatedAt: new Date()
         });
-        
-        // Return the result.
+
+        // Return the result
         res.status(201).json({
             email,
             extractedName,
