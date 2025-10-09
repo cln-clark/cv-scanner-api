@@ -121,10 +121,10 @@ export const updateKeyword = async (req: Request, res: Response, next: NextFunct
         const db = getDb();
 
         const id = req.params.id;
-        const { newname } = req.body;
+        const { name } = req.body;
 
          // Validate id and name
-        if(!id || !newname){
+        if(!id || !name){
             return res.status(400).json({ message: 'Invalid Request: Id and new name must not be empty'});
         }
 
@@ -138,13 +138,13 @@ export const updateKeyword = async (req: Request, res: Response, next: NextFunct
 
          // Update the name and updatedAt fields
         await docRef.update({
-            name: newname.trim(),
+            name: name.trim(),
             updatedAt: new Date().toISOString(),    
         });
 
         res.status(201).json({ 
             message: 'Keyword Updated', 
-            updateKeyword: { id, name: newname.trim() } });
+            updateKeyword: { id, name: name.trim() } });
 
     } catch (error) {
         next(error);
