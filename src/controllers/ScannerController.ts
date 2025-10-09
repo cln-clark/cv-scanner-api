@@ -23,16 +23,36 @@ export const scanCv = async (req: Request, res: Response, next: NextFunction) =>
             return res.status(400).json({ message: 'No Valid email found in CV.'});
         }
 
-        const lines = cvText.split('\n').map(line => line.trim()).filter(line => line.length > 0);
-        let extractedName = "Unknown";
-        if(lines.length > 0 ){
-            const firstLineWords = lines[0].split(' ');
-            extractedName = firstLineWords.slice(0, 2).join(' ');
+        const extractNameFromText = (cvText: string, email: string): string => {
+            const lines = cvText
+            .split('\n')
+            .map(line => line
+            .trim())
+            .filter(line => line.length > 0); 
+
+            const ignoredWords = ['experience', 'education', 'skills', 'projects', 'about me'];
+
+            for (let line of lines) {
+                // Skip lines containing email or common section headers
+                if (line.includes(email)) continue;
+                if (ignoredWords.some(word => line.toLowerCase().includes(word))) continue;
+
+                // line with 2–4 words, all starting with uppercase
+                const words = line.split(/\s+/); // Split line by any whitespace
+                const upperCaseWords = words.filter(w => /^[A-Z][a-zA-Z]+$/.test(w));
+
+                if (upperCaseWords.length >= 2 && upperCaseWords.length <= 4) {
+                    return upperCaseWords.join(' ');
+                }             
+            }
+            return lines[0] || '';
         }
+
+        const extractedName = extractNameFromText(cvText, email);
 
         // Fetch active keywords from Firestore.
         const snapShot = await db.collection('keywords').where('isActive', '==', true).get();
-        const activeKeywords = snapShot.docs.map(doc => doc.data().name);
+        const activeKeywords = Array.from(new Set(snapShot.docs.map(doc => doc.data().name)));
 
         // Match keywords against the cvText.
         const matchedKeywords = activeKeywords.filter(keyword => 
@@ -44,7 +64,7 @@ export const scanCv = async (req: Request, res: Response, next: NextFunction) =>
             email,
             extractedName,
             matchedKeywords,
-            fulltext: cvText,
+            fullText: cvText,
             scannedAt: new Date().toISOString(),
             updatedAt: new Date().toISOString()
         });
