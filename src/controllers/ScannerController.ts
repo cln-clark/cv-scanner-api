@@ -109,7 +109,6 @@ export const rescanCv = async (req: Request, res: Response, next: NextFunction) 
             updatedAt: new Date().toISOString()
         });
         
-        res.status(501).json({ message: 'Not Implemented' });
     } catch (error) {
         next(error);
     }
