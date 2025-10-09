@@ -35,7 +35,9 @@ export const scanCv = async (req: Request, res: Response, next: NextFunction) =>
         const activeKeywords = snapShot.docs.map(doc => doc.data().name);
 
         // Match keywords against the cvText.
-        const matchedKeywords = activeKeywords.filter(keyword => cvText.toLowerCase().includes(keyword.toLowerCase()))
+        const matchedKeywords = activeKeywords.filter(keyword => 
+            cvText.toLowerCase().includes(keyword.toLowerCase())
+        );
 
         // Save the results to Firestore, using the email as the document ID.
         await db.collection('scanned_cvs').doc(email).set({
@@ -62,17 +64,50 @@ export const scanCv = async (req: Request, res: Response, next: NextFunction) =>
 
 export const rescanCv = async (req: Request, res: Response, next: NextFunction) => {
     try {
+        const db = getDb();
         const { email } = req.body;
         if (!email) {
             return res.status(400).json({ message: 'Email is required for rescan.' });
         }
 
-        // TODO: Implement the rescan logic as per the README.
-        // 1. Find the CV document in Firestore by email.
-        // 2. Fetch active keywords from Firestore.
-        // 3. Re-run matching logic on the stored `fullText`.
-        // 4. Update the document in Firestore.
-        // 5. Return the updated document.
+        // Find the CV document in Firestore by email.
+        const cvRef = db.collection('scanned_cvs').doc(email);
+        const cvSnap = await cvRef.get();
+
+        if (!cvSnap.exists) {
+            return res.status(404).json({ message: 'CV not found for the provided email.' });
+        }
+
+        const cvData = cvSnap.data()
+        const fullText = cvData?.fullText || '';
+
+        // Fetch active keywords from Firestore.
+        const keywordsSnapshot = await db.collection('keywords')
+            .where('isActive', '==', true)
+            .get();
+
+        const activeKeywords = keywordsSnapshot.docs.map(doc => doc.data().name);
+
+        // Re-run matching logic on the stored `fullText`.
+        const matchedKeywords = activeKeywords.filter(keyword =>
+            fullText.toLowerCase().includes(keyword.toLowerCase())
+        );
+
+        // Update the document in Firestore.
+        await cvRef.update({
+            matchedKeywords,
+            updatedAt: new Date().toISOString()
+        })
+
+        // Return the updated document.
+        res.status(200).json({
+            email,
+            extractedName: cvData?.extractedName,
+            matchedKeywords,
+            totalKeywordsMatched: matchedKeywords.length,
+            scannedAt: cvData?.scannedAt,
+            updatedAt: new Date().toISOString()
+        });
         
         res.status(501).json({ message: 'Not Implemented' });
     } catch (error) {
